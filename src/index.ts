@@ -1,68 +1,14 @@
-import express, { NextFunction, Request, Response } from 'express';
-import cors from 'cors';
-import path from 'path';
+import app from './app';
 import { config, describeConfig } from './config';
-import { AppError, describeError } from './errors';
-import { checkDatabase } from './supabase';
-import { checkLLM } from './llm';
-import crawlRouter from './routes/crawl';
-import queryRouter from './routes/query';
-
-const app = express();
-
-app.set('trust proxy', 1); // Render/Vercel sit behind a proxy; needed for real req.ip
-app.use(cors());
-app.use(express.json({ limit: '32kb' }));
-app.use(express.static(path.join(__dirname, '../public')));
+import { describeError } from './errors';
 
 /**
- * Dependency-aware health check.
+ * Long-running server for local development (`npm run dev` / `npm start`).
  *
- * The outage that motivated this returned 500s from two unrelated causes (a
- * paused database and a missing web-search key) that were indistinguishable
- * from the outside. This endpoint names which dependency is down, and
- * deliberately reports degraded-but-serving as 200: losing the primary answer
- * provider does not stop CricOracle answering from the indexed laws.
+ * Production runs on Vercel, where api/index.ts exports the same `app` as a
+ * serverless function and Vercel owns the listening socket. Keeping listen()
+ * out of app.ts is what lets both entry points share one Express app.
  */
-app.get('/health', async (_req: Request, res: Response) => {
-  const [database, generation] = await Promise.all([checkDatabase(), checkLLM()]);
-
-  const healthy = database.ok;
-  return res.status(healthy ? 200 : 503).json({
-    status: healthy ? (generation.ok ? 'ok' : 'degraded') : 'unhealthy',
-    uptimeSeconds: Math.round(process.uptime()),
-    checks: { database, generation },
-    config: describeConfig(),
-  });
-});
-
-app.use('/crawl', crawlRouter);
-app.use('/query', queryRouter);
-
-app.get('/', (_req, res) => {
-  res.sendFile(path.join(__dirname, '../public/index.html'));
-});
-
-app.use((_req: Request, res: Response) => {
-  res.status(404).json({ error: 'Not found', code: 'not_found' });
-});
-
-// Central error handler -- the single place that converts a thrown value into
-// a response. `describeError` is what stops Supabase's plain-object errors
-// from being reported as the useless string "[object Object]".
-app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-  const status = err instanceof AppError ? err.status : 500;
-  const code = err instanceof AppError ? err.code : 'internal_error';
-  const message = describeError(err);
-
-  console.error(`[error] ${status} ${code}: ${message}`);
-  if (!(err instanceof AppError) && err instanceof Error && err.stack) {
-    console.error(err.stack);
-  }
-
-  res.status(status).json({ error: message, code });
-});
-
 function start() {
   try {
     // Touching `config` here forces env validation to run at boot, so a missing
@@ -86,5 +32,3 @@ function start() {
 }
 
 start();
-
-export default app;

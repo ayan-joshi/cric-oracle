@@ -1,13 +1,9 @@
 /**
- * Same-origin when Express serves this file (local dev, Render); cross-origin
- * only when the static build is hosted separately (Vercel). Hardcoding the
- * Render URL unconditionally made local development hit production.
+ * Always same-origin. Locally Express serves this file and the API; on Vercel
+ * the page comes from the CDN and vercel.json rewrites /query and /health to
+ * the serverless function on the same domain.
  */
-const API_BASE = (() => {
-  const host = location.hostname;
-  if (host === 'localhost' || host === '127.0.0.1' || host.endsWith('.onrender.com')) return '';
-  return 'https://cric-oracle.onrender.com';
-})();
+const API_BASE = '';
 
 const chat = document.getElementById('chat');
 const input = document.getElementById('question-input');

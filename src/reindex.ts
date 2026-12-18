@@ -2,7 +2,7 @@
  * Local indexing CLI:  npm run index
  *
  * Indexing used to run only through POST /crawl, which is a poor fit: the
- * pipeline takes several minutes, and platform request timeouts (Render's
+ * pipeline takes several minutes, and platform request timeouts (Vercel's
  * included) can kill the HTTP connection mid-run, leaving the corpus cleared
  * but not repopulated. Running it as a script removes the HTTP layer from a
  * job that never needed it. The route still exists for remote re-indexing.
